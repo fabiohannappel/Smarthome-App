@@ -1,0 +1,102 @@
+{
+  "project_name": "Smart Home App",
+  "theme": "dark",
+  "archetype": "Archetype 5: Jewel & Luxury (Cinematic & Moody)",
+  "design_philosophy": "A premium, functional control center. It uses 'Optical Clarity' glassmorphism over real environment imagery, deep obsidian backgrounds, and vibrant tactile indicators for device statuses. Avoid standard 'flat grey' tech UI; aim for a high-end cinematic experience that feels like a luxury car's dashboard.",
+  "typography": {
+    "fonts": {
+      "heading": "Outfit, sans-serif",
+      "body": "Work Sans, sans-serif",
+      "mono": "JetBrains Mono, monospace"
+    },
+    "scales": {
+      "h1": "text-4xl sm:text-5xl tracking-tight font-light",
+      "h2": "text-2xl sm:text-3xl tracking-tight font-medium",
+      "h3": "text-xl sm:text-2xl tracking-tight font-medium",
+      "h4": "text-lg sm:text-xl font-medium",
+      "body": "text-base leading-relaxed text-gray-300",
+      "label": "text-xs tracking-[0.2em] uppercase font-bold text-gray-500"
+    }
+  },
+  "colors": {
+    "background": {
+      "base": "#0A0A0C",
+      "surface": "#141417",
+      "surface_elevated": "#1C1C21",
+      "glass": "rgba(20, 20, 23, 0.7)"
+    },
+    "text": {
+      "primary": "#FFFFFF",
+      "secondary": "#A1A1AA",
+      "muted": "#52525B"
+    },
+    "border": {
+      "default": "#27272A",
+      "light": "rgba(255, 255, 255, 0.1)"
+    },
+    "accents": {
+      "primary": "#FBBF24",
+      "secondary": "#3B82F6",
+      "danger": "#E11D48",
+      "success": "#10B981"
+    }
+  },
+  "spacing_and_layout": {
+    "philosophy": "Dense and compact data layout with breathing room for major sections. Use the 'Control Room' grid strategy.",
+    "grid": {
+      "dashboard": "grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6",
+      "rooms": "grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4"
+    },
+    "padding": {
+      "card": "p-6",
+      "section": "py-12 md:py-24"
+    }
+  },
+  "surfaces": {
+    "glassmorphism": "backdrop-blur-2xl bg-black/60 border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.4)]",
+    "neumorphism_dark": "bg-[#141417] shadow-[inset_0_1px_1px_rgba(255,255,255,0.05),_0_4px_12px_rgba(0,0,0,0.5)] border border-white/5 rounded-2xl",
+    "active_state": "bg-[#1C1C21] border-[#FBBF24]/50 shadow-[0_0_15px_rgba(251,191,36,0.15)] rounded-2xl"
+  },
+  "components": {
+    "buttons": "Rounded-full or deeply rounded (rounded-2xl) with high contrast text. Hover states must explicitly set color and include slight scaling (scale-105).",
+    "cards": "Use 'neumorphism_dark' surface strategy. Avoid raw flat borders unless inside a dense table.",
+    "controls": {
+      "sliders": "Thick, tactile tracks. For lights, use gradient tracks from dark to primary color.",
+      "toggles": "Shadcn default but styled with glowing active states (#FBBF24 or #3B82F6).",
+      "dials": "Circular UI for thermostats using SVG/Canvas, prominent typography in the center."
+    },
+    "navigation": "Bottom tab bar for mobile, sleek side rail for desktop. Use Lucide React icons."
+  },
+  "motion_and_interactions": {
+    "hover": "transition-all duration-300 ease-out",
+    "click": "active:scale-95",
+    "page_transition": "Fade in with subtle upward translation (translate-y-4 to 0)."
+  },
+  "media": {
+    "image_urls": {
+      "auth_background": {
+        "url": "https://static.prod-images.emergentagent.com/jobs/ffb6264c-ad93-4218-813f-d83788e4003a/images/8aecef91a343c1d2a4797125836661af313e2091bf7748934fd0a67b2070bed0.png",
+        "description": "Abstract futuristic dark UI background for the login/auth screen."
+      },
+      "room_living": {
+        "url": "https://images.unsplash.com/photo-1724582586529-62622e50c0b3?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2ODh8MHwxfHNlYXJjaHwxfHxkYXJrJTIwbHV4dXJ5JTIwbGl2aW5nJTIwcm9vbSUyMGludGVyaW9yfGVufDB8fHx8MTc3ODc0NDQ3NHww&ixlib=rb-4.1.0&q=85",
+        "description": "Dark luxury living room interior to be used as a room header background with a heavy glassmorphism overlay."
+      }
+    }
+  },
+  "accessibility": {
+    "contrast": "Ensure text contrast over glassmorphism by strictly limiting max overlay transparency to bg-black/60.",
+    "focus": "focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+    "testing": "All interactive elements must have data-testid attributes (e.g., data-testid='device-toggle-living-room')."
+  },
+  "instructions_to_main_agent": [
+    "Strictly follow the color palette, prioritizing deep obsidian (#0A0A0C) and dark grey-blue (#141417).",
+    "Use Outfit for Headings and Work Sans for body text.",
+    "For the device control cards, employ tactile, soft-inner shadow styling defined in 'neumorphism_dark'.",
+    "The layout must heavily utilize the CSS Grid patterns defined, ensuring mobile-first responsiveness.",
+    "Do NOT use teal or standard generic 'tech blue' as the main app color.",
+    "For sliders and dials, create bespoke, thick, rounded UI elements wrapping Shadcn base logic if necessary.",
+    "Apply the provided image URLs for auth backgrounds and specific room headers, using the defined glassmorphism class to ensure readability of overlaid text.",
+    "Do not use placeholder image services like via.placeholder.com. Use only the provided images."
+  ]
+}
