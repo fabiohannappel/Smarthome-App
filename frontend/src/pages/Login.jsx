@@ -10,8 +10,8 @@ const AUTH_BG = "https://static.prod-images.emergentagent.com/jobs/ffb6264c-ad93
 export default function Login() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("admin@smarthome.app");
-  const [password, setPassword] = useState("admin123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -103,7 +103,7 @@ export default function Login() {
         </div>
 
         <p className="text-xs text-zinc-600 text-center mt-6 font-mono">
-          DEMO • admin@smarthome.app / admin123
+          DEMO-ZUGANG · admin@smarthome.app / admin123
         </p>
       </div>
     </div>
