@@ -143,15 +143,41 @@ class SceneIn(BaseModel):
 # ============ Default device state by type ============
 def default_state_for(device_type: str) -> Dict[str, Any]:
     presets = {
-        "light":      {"power": False, "brightness": 80, "color": "#FBBF24"},
-        "thermostat": {"power": True, "target_temp": 21, "current_temp": 20, "mode": "heat"},
-        "camera":     {"power": True, "recording": False, "motion_detected": False},
-        "lock":       {"locked": True, "battery": 92},
-        "sensor":     {"value": 22, "unit": "°C", "online": True},
-        "tv":         {"power": False, "volume": 30, "channel": 1, "source": "HDMI 1"},
-        "speaker":    {"power": False, "volume": 25, "track": "—"},
+        "light":         {"power": False, "brightness": 80, "color": "#FBBF24"},
+        "thermostat":    {"power": True, "target_temp": 21, "current_temp": 20, "mode": "heat"},
+        "camera":        {"power": True, "recording": False, "motion_detected": False},
+        "lock":          {"locked": True, "battery": 92},
+        "sensor":        {"value": 22, "unit": "°C", "online": True},
+        "tv":            {"power": False, "volume": 30, "channel": 1, "source": "HDMI 1"},
+        "speaker":       {"power": False, "volume": 25, "track": "—"},
+        "tuya_device":   {"power": False},
+        "tapo_device":   {"power": False, "wattage": 0},
+        "tile_tracker":  {"battery": 80, "latitude": None, "longitude": None, "last_seen": None},
+        "apple_device":  {"battery": 80, "latitude": None, "longitude": None, "last_seen": None, "model": "iPhone"},
     }
     return presets.get(device_type, {"power": False})
+
+VALID_DEVICE_TYPES = (
+    "light", "thermostat", "camera", "lock", "sensor", "tv", "speaker",
+    "tuya_device", "tapo_device", "tile_tracker", "apple_device",
+)
+
+# ============ Credential Encryption ============
+from cryptography.fernet import Fernet
+FERNET = Fernet(os.environ["FERNET_KEY"].encode())
+
+def encrypt_secret(s: str) -> str:
+    if not s:
+        return ""
+    return FERNET.encrypt(s.encode("utf-8")).decode("utf-8")
+
+def decrypt_secret(s: str) -> str:
+    if not s:
+        return ""
+    try:
+        return FERNET.decrypt(s.encode("utf-8")).decode("utf-8")
+    except Exception:
+        return ""
 
 # ============ Auth Endpoints ============
 @api.post("/auth/register")
@@ -170,7 +196,6 @@ async def register(payload: RegisterIn, response: Response):
         "created_at": iso(now_utc()),
     }
     await db.users.insert_one(doc)
-    await seed_user_data(user_id)
     access = make_access_token(user_id, email)
     refresh = make_refresh_token(user_id)
     set_auth_cookies(response, access, refresh)
@@ -308,7 +333,7 @@ async def list_devices(user: dict = Depends(get_current_user)):
 
 @api.post("/devices")
 async def add_device(payload: DeviceIn, user: dict = Depends(get_current_user)):
-    if payload.type not in ("light", "thermostat", "camera", "lock", "sensor", "tv", "speaker"):
+    if payload.type not in VALID_DEVICE_TYPES:
         raise HTTPException(status_code=400, detail="Ungültiger Gerätetyp")
     doc = {
         "id": str(uuid.uuid4()),
@@ -422,6 +447,241 @@ async def summary(user: dict = Depends(get_current_user)):
         "scenes": scenes,
         "lights_on": lights_on,
     }
+
+# ============ Integrations (Tuya / Tapo / Tile / iCloud) ============
+PROVIDERS = ("tuya", "tapo", "tile", "icloud")
+
+class IntegrationIn(BaseModel):
+    credentials: Dict[str, str]  # provider-specific keys
+
+@api.get("/integrations")
+async def list_integrations(user: dict = Depends(get_current_user)):
+    items = await db.integrations.find({"user_id": user["id"]}, {"_id": 0, "credentials": 0}).to_list(50)
+    return items
+
+@api.post("/integrations/{provider}")
+async def save_integration(provider: str, payload: IntegrationIn, user: dict = Depends(get_current_user)):
+    if provider not in PROVIDERS:
+        raise HTTPException(status_code=400, detail="Unbekannter Provider")
+    encrypted = {k: encrypt_secret(v) for k, v in payload.credentials.items()}
+    doc = {
+        "user_id": user["id"],
+        "provider": provider,
+        "credentials": encrypted,
+        "status": "connected",
+        "last_sync": None,
+        "last_error": None,
+        "updated_at": iso(now_utc()),
+    }
+    await db.integrations.update_one(
+        {"user_id": user["id"], "provider": provider},
+        {"$set": doc}, upsert=True,
+    )
+    await log_activity(user["id"], f"Integration verbunden: {provider}", "integration_connected", provider)
+    return {"provider": provider, "status": "connected", "updated_at": doc["updated_at"]}
+
+@api.delete("/integrations/{provider}")
+async def delete_integration(provider: str, user: dict = Depends(get_current_user)):
+    res = await db.integrations.delete_one({"user_id": user["id"], "provider": provider})
+    if res.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Integration nicht gefunden")
+    return {"ok": True}
+
+async def get_integration_creds(user_id: str, provider: str) -> Optional[Dict[str, str]]:
+    doc = await db.integrations.find_one({"user_id": user_id, "provider": provider}, {"_id": 0})
+    if not doc:
+        return None
+    return {k: decrypt_secret(v) for k, v in doc.get("credentials", {}).items()}
+
+@api.post("/integrations/{provider}/sync")
+async def sync_integration(provider: str, user: dict = Depends(get_current_user)):
+    """Try to fetch devices from the provider and upsert them into our DB.
+    Falls back gracefully with helpful error messages if the third-party call fails.
+    """
+    if provider not in PROVIDERS:
+        raise HTTPException(status_code=400, detail="Unbekannter Provider")
+    creds = await get_integration_creds(user["id"], provider)
+    if not creds:
+        raise HTTPException(status_code=400, detail="Keine Anmeldedaten gespeichert")
+
+    added: List[str] = []
+    error: Optional[str] = None
+    try:
+        if provider == "tuya":
+            added = await _sync_tuya(user["id"], creds)
+        elif provider == "tapo":
+            added = await _sync_tapo(user["id"], creds)
+        elif provider == "tile":
+            added = await _sync_tile(user["id"], creds)
+        elif provider == "icloud":
+            res = await _sync_icloud(user["id"], creds)
+            if isinstance(res, dict) and res.get("requires_2fa"):
+                await db.integrations.update_one(
+                    {"user_id": user["id"], "provider": provider},
+                    {"$set": {"status": "needs_2fa", "last_error": None}},
+                )
+                return {"requires_2fa": True, "message": "Bitte 2FA-Code eingeben"}
+            added = res
+    except Exception as e:
+        error = str(e)
+        logger.exception("Sync %s failed: %s", provider, error)
+
+    await db.integrations.update_one(
+        {"user_id": user["id"], "provider": provider},
+        {"$set": {
+            "last_sync": iso(now_utc()),
+            "last_error": error,
+            "status": "error" if error else "connected",
+        }},
+    )
+    if error:
+        raise HTTPException(status_code=502, detail=f"Synchronisation fehlgeschlagen: {error}")
+    return {"ok": True, "added": added, "count": len(added)}
+
+class TwoFAIn(BaseModel):
+    code: str
+
+@api.post("/integrations/icloud/2fa")
+async def icloud_2fa(payload: TwoFAIn, user: dict = Depends(get_current_user)):
+    creds = await get_integration_creds(user["id"], "icloud")
+    if not creds:
+        raise HTTPException(status_code=400, detail="Kein iCloud verbunden")
+    try:
+        from pyicloud import PyiCloudService
+        api_cli = PyiCloudService(creds.get("email", ""), creds.get("password", ""))
+        if api_cli.requires_2fa:
+            ok = api_cli.validate_2fa_code(payload.code.strip())
+            if not ok:
+                raise HTTPException(status_code=400, detail="2FA-Code ungültig")
+            if not api_cli.is_trusted_session:
+                api_cli.trust_session()
+        # Now try to sync devices
+        added = await _sync_icloud(user["id"], creds, api_cli=api_cli)
+        await db.integrations.update_one(
+            {"user_id": user["id"], "provider": "icloud"},
+            {"$set": {"status": "connected", "last_error": None, "last_sync": iso(now_utc())}},
+        )
+        return {"ok": True, "added": added, "count": len(added)}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"iCloud 2FA fehlgeschlagen: {e}")
+
+# ----- Provider Sync Helpers -----
+async def _upsert_synced_device(user_id: str, type_: str, brand: str, ext_id: str, name: str, state: Dict[str, Any]) -> bool:
+    """Insert if a device with the same external id doesn't exist yet. Returns True if newly added."""
+    existing = await db.devices.find_one(
+        {"user_id": user_id, "brand": brand, "ext_id": ext_id}, {"_id": 0, "id": 1}
+    )
+    if existing:
+        await db.devices.update_one(
+            {"user_id": user_id, "id": existing["id"]},
+            {"$set": {"state": state, "name": name, "is_online": True}},
+        )
+        return False
+    doc = {
+        "id": str(uuid.uuid4()),
+        "user_id": user_id,
+        "name": name,
+        "type": type_,
+        "brand": brand,
+        "room_id": None,
+        "ip_address": "",
+        "credentials": "",
+        "ext_id": ext_id,
+        "is_online": True,
+        "state": state,
+        "created_at": iso(now_utc()),
+    }
+    await db.devices.insert_one(doc)
+    return True
+
+async def _sync_tuya(user_id: str, creds: Dict[str, str]) -> List[str]:
+    import tinytuya
+    cloud = tinytuya.Cloud(
+        apiRegion=creds.get("region", "eu"),
+        apiKey=creds.get("access_id", ""),
+        apiSecret=creds.get("access_secret", ""),
+    )
+    devices = cloud.getdevices()
+    if isinstance(devices, dict) and devices.get("Error"):
+        raise RuntimeError(devices.get("Error"))
+    added: List[str] = []
+    for d in (devices or []):
+        ext_id = d.get("id") or d.get("uuid") or str(uuid.uuid4())
+        name = d.get("name") or "Tuya Gerät"
+        state = {"power": False, "online": d.get("online", True), "category": d.get("category", "")}
+        is_new = await _upsert_synced_device(user_id, "tuya_device", "Tuya", ext_id, name, state)
+        if is_new:
+            added.append(name)
+    return added
+
+async def _sync_tapo(user_id: str, creds: Dict[str, str]) -> List[str]:
+    # Tapo cloud has no public list endpoint via PyP100; we just verify creds by attempting a known IP.
+    # Without IPs this stays a placeholder that throws a helpful message.
+    ip = creds.get("ip", "").strip()
+    if not ip:
+        raise RuntimeError("Bitte gib die lokale IP deines Tapo-Geräts in den Credentials an.")
+    from PyP100 import PyP100
+    p = PyP100.P100(ip, creds.get("email", ""), creds.get("password", ""))
+    p.handshake()
+    p.login()
+    info = p.getDeviceInfo() or {}
+    name = info.get("nickname") or info.get("device_id") or f"Tapo @ {ip}"
+    state = {"power": bool(info.get("device_on", False))}
+    is_new = await _upsert_synced_device(user_id, "tapo_device", "TP-Link Tapo", info.get("device_id", ip), name, state)
+    return [name] if is_new else []
+
+async def _sync_tile(user_id: str, creds: Dict[str, str]) -> List[str]:
+    import aiohttp
+    from pytile import async_login
+    added: List[str] = []
+    async with aiohttp.ClientSession() as session:
+        client = await async_login(creds.get("email", ""), creds.get("password", ""), session)
+        tiles = await client.async_get_tiles()
+        for tile_id, tile in tiles.items():
+            name = getattr(tile, "name", None) or "Tile Tracker"
+            state = {
+                "battery": None,
+                "latitude": getattr(tile, "latitude", None),
+                "longitude": getattr(tile, "longitude", None),
+                "last_seen": iso(now_utc()),
+            }
+            is_new = await _upsert_synced_device(user_id, "tile_tracker", "Tile", str(tile_id), name, state)
+            if is_new:
+                added.append(name)
+    return added
+
+async def _sync_icloud(user_id: str, creds: Dict[str, str], api_cli=None):
+    from pyicloud import PyiCloudService
+    if api_cli is None:
+        api_cli = PyiCloudService(creds.get("email", ""), creds.get("password", ""))
+    if api_cli.requires_2fa:
+        return {"requires_2fa": True}
+    added: List[str] = []
+    try:
+        for dev in api_cli.devices:
+            try:
+                loc = dev.location() or {}
+            except Exception:
+                loc = {}
+            info = dev.data or {}
+            name = info.get("name") or "Apple Gerät"
+            state = {
+                "battery": int((info.get("batteryLevel") or 0) * 100) if info.get("batteryLevel") is not None else None,
+                "latitude": loc.get("latitude") if loc else None,
+                "longitude": loc.get("longitude") if loc else None,
+                "last_seen": iso(now_utc()),
+                "model": info.get("deviceDisplayName") or info.get("deviceModel") or "Apple",
+            }
+            ext_id = info.get("id") or name
+            is_new = await _upsert_synced_device(user_id, "apple_device", "Apple", str(ext_id), name, state)
+            if is_new:
+                added.append(name)
+    except Exception as e:
+        raise RuntimeError(f"Geräteliste konnte nicht geladen werden: {e}")
+    return added
+
 
 # ============ Health ============
 @api.get("/")

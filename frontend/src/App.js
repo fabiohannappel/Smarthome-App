@@ -12,6 +12,8 @@ import Rooms from "@/pages/Rooms";
 import Devices from "@/pages/Devices";
 import Scenes from "@/pages/Scenes";
 import Activity from "@/pages/Activity";
+import Integrations from "@/pages/Integrations";
+import MapPage from "@/pages/Map";
 
 function App() {
   return (
@@ -28,6 +30,8 @@ function App() {
               <Route path="/devices" element={<Devices />} />
               <Route path="/scenes" element={<Scenes />} />
               <Route path="/activity" element={<Activity />} />
+              <Route path="/integrations" element={<Integrations />} />
+              <Route path="/map" element={<MapPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

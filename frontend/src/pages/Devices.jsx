@@ -14,6 +14,10 @@ const FILTERS = [
   { key: "tv", label: "Multimedia" },
   { key: "speaker", label: "Audio" },
   { key: "sensor", label: "Sensoren" },
+  { key: "tuya_device", label: "Tuya" },
+  { key: "tapo_device", label: "Tapo" },
+  { key: "tile_tracker", label: "Tile" },
+  { key: "apple_device", label: "Apple" },
 ];
 
 export default function Devices() {

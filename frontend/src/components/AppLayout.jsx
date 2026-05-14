@@ -2,15 +2,17 @@ import React from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import {
-  LayoutDashboard, Home, Boxes, Sparkles, Activity, LogOut, Zap,
+  LayoutDashboard, Home, Boxes, Sparkles, Activity, LogOut, Zap, Link2, MapPin,
 } from "lucide-react";
 
 const NAV = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, testId: "nav-dashboard" },
-  { to: "/rooms",     label: "Räume",     icon: Home,            testId: "nav-rooms" },
-  { to: "/devices",   label: "Geräte",    icon: Boxes,           testId: "nav-devices" },
-  { to: "/scenes",    label: "Szenen",    icon: Sparkles,        testId: "nav-scenes" },
-  { to: "/activity",  label: "Aktivität", icon: Activity,        testId: "nav-activity" },
+  { to: "/dashboard",    label: "Dashboard",     icon: LayoutDashboard, testId: "nav-dashboard" },
+  { to: "/rooms",        label: "Räume",         icon: Home,            testId: "nav-rooms" },
+  { to: "/devices",      label: "Geräte",        icon: Boxes,           testId: "nav-devices" },
+  { to: "/scenes",       label: "Szenen",        icon: Sparkles,        testId: "nav-scenes" },
+  { to: "/map",          label: "Karte",         icon: MapPin,          testId: "nav-map" },
+  { to: "/integrations", label: "Integrationen", icon: Link2,           testId: "nav-integrations" },
+  { to: "/activity",     label: "Aktivität",     icon: Activity,        testId: "nav-activity" },
 ];
 
 export default function AppLayout() {

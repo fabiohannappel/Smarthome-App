@@ -71,6 +71,8 @@ export default function DeviceCard({ device, room, onChange, onDelete, showDelet
           </button>
         ) : (device.type === "sensor" || device.type === "camera") ? (
           <div className="text-[11px] text-zinc-500 font-mono">{statusLabel(device)}</div>
+        ) : (device.type === "tile_tracker" || device.type === "apple_device") ? (
+          <div className="text-[11px] text-zinc-500 font-mono">{statusLabel(device)}</div>
         ) : (
           <button
             data-testid={`power-toggle-${device.id}`}
@@ -104,12 +106,19 @@ function isActive(d) {
   if (d.type === "lock") return !d.state.locked;
   if (d.type === "sensor") return d.state.online;
   if (d.type === "camera") return d.state.recording;
+  if (d.type === "tile_tracker" || d.type === "apple_device") return d.state.latitude != null;
   return !!d.state.power;
 }
 
 function statusLabel(d) {
   if (d.type === "sensor") return `${d.state.value}${d.state.unit || ""}`;
   if (d.type === "camera") return d.state.recording ? "Aufzeichnung läuft" : "Bereitschaft";
+  if (d.type === "tile_tracker" || d.type === "apple_device") {
+    if (d.state.latitude != null && d.state.longitude != null) {
+      return `📍 ${Number(d.state.latitude).toFixed(3)}, ${Number(d.state.longitude).toFixed(3)}`;
+    }
+    return "Standort unbekannt";
+  }
   return "";
 }
 
@@ -209,6 +218,31 @@ function renderControls(device, update) {
     return (
       <div className="font-mono text-xs text-zinc-400">
         Wert: <span className="text-white text-base">{state.value}{state.unit}</span>
+      </div>
+    );
+  }
+
+  if (type === "tile_tracker" || type === "apple_device") {
+    const hasLoc = state.latitude != null && state.longitude != null;
+    return (
+      <div className="space-y-1 text-xs">
+        {state.battery != null && (
+          <div className="flex justify-between text-zinc-500 font-mono uppercase tracking-wider">
+            <span>Batterie</span><span className="text-white">{state.battery}%</span>
+          </div>
+        )}
+        {state.model && (
+          <div className="flex justify-between text-zinc-500 font-mono uppercase tracking-wider">
+            <span>Modell</span><span className="text-white truncate ml-2">{state.model}</span>
+          </div>
+        )}
+        {state.last_seen && (
+          <div className="flex justify-between text-zinc-500 font-mono uppercase tracking-wider">
+            <span>Zuletzt</span>
+            <span className="text-zinc-300">{new Date(state.last_seen).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}</span>
+          </div>
+        )}
+        {!hasLoc && <div className="text-zinc-600 italic mt-2">Noch kein Standort empfangen.</div>}
       </div>
     );
   }

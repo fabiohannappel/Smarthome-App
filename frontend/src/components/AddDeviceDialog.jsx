@@ -3,7 +3,7 @@ import api, { formatApiErrorDetail } from "@/lib/api";
 import { toast } from "sonner";
 import { DeviceIcon, TYPE_LABEL } from "@/lib/icons";
 
-const TYPES = ["light", "thermostat", "camera", "lock", "sensor", "tv", "speaker"];
+const TYPES = ["light", "thermostat", "camera", "lock", "sensor", "tv", "speaker", "tuya_device", "tapo_device", "tile_tracker", "apple_device"];
 
 const BRANDS = {
   light: ["Philips Hue", "IKEA Tradfri", "LIFX", "Yeelight"],
@@ -13,6 +13,10 @@ const BRANDS = {
   sensor: ["Aqara", "Shelly", "Bosch", "Sonoff"],
   tv: ["Samsung", "LG", "Sony", "Philips"],
   speaker: ["Sonos", "Bose", "Apple HomePod", "Amazon Echo"],
+  tuya_device: ["Tuya / Smart Life"],
+  tapo_device: ["TP-Link Tapo"],
+  tile_tracker: ["Tile"],
+  apple_device: ["Apple"],
 };
 
 export default function AddDeviceDialog({ rooms, onClose, onCreated }) {
