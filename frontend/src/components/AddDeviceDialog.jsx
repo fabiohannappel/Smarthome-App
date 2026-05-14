@@ -6,11 +6,11 @@ import { DeviceIcon, TYPE_LABEL } from "@/lib/icons";
 const TYPES = ["light", "thermostat", "camera", "lock", "sensor", "tv", "speaker", "tuya_device", "tapo_device", "tile_tracker", "apple_device"];
 
 const BRANDS = {
-  light: ["Philips Hue", "IKEA Tradfri", "LIFX", "Yeelight"],
-  thermostat: ["Tado", "Nest", "Bosch", "Honeywell"],
-  camera: ["Eufy", "Arlo", "Ring", "Reolink"],
-  lock: ["Nuki", "Yale", "August", "Bosch"],
-  sensor: ["Aqara", "Shelly", "Bosch", "Sonoff"],
+  light: ["Philips Hue", "IKEA Tradfri", "LIFX", "Yeelight", "Tuya / Smart Life", "TP-Link Tapo"],
+  thermostat: ["Tado", "Nest", "Bosch", "Honeywell", "Tuya / Smart Life"],
+  camera: ["Eufy", "Arlo", "Ring", "Reolink", "TP-Link Tapo", "Tuya / Smart Life"],
+  lock: ["Nuki", "Yale", "August", "Bosch", "Tuya / Smart Life"],
+  sensor: ["Aqara", "Shelly", "Bosch", "Sonoff", "Tuya / Smart Life", "TP-Link Tapo"],
   tv: ["Samsung", "LG", "Sony", "Philips"],
   speaker: ["Sonos", "Bose", "Apple HomePod", "Amazon Echo"],
   tuya_device: ["Tuya / Smart Life"],
